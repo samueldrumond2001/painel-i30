@@ -4,7 +4,7 @@ Painel de temperatura para o Hyundai i30 2.0 (2009 a 2012), feito para rodar dir
 
 ![Painel](docs/prints/4-painel.png)
 
-[Vídeo do fluxo completo](docs/fluxo.mp4)
+[Baixar o vídeo do fluxo completo](docs/fluxo.mp4?raw=true) (2,3 MB)
 
 ## O que ele faz
 
