@@ -107,6 +107,7 @@ class Sessao(private val transporte: Transporte, private val registrar: (String)
     suspend fun ciclo(foco: Boolean = false, aoMedir: (Dado, Float) -> Unit = { _, _ -> }): Medidas {
         val giro: List<Int>?
         val oleo: Int?
+        val aguaNova: List<Int>?
         if (foco) {
             medir(Dado.SONDA1, aoMedir)
             giro = medir(Dado.GIRO, aoMedir)
@@ -115,22 +116,24 @@ class Sessao(private val transporte: Transporte, private val registrar: (String)
             medir(Dado.SONDA1, aoMedir)
             medir(Dado.CURTO, aoMedir)
             medir(Dado.SONDA1, aoMedir)
-            oleo = if (ciclos % 2 == 0) lerOleo(aoMedir) else { lerExtra(EXTRAS_FOCO, aoMedir); null }
+            // Temperatura muda devagar: divide a vez com o que a analise precisa ver mudar rapido.
+            val vezDaTemperatura = ciclos % 2 == 0
+            oleo = if (vezDaTemperatura && oleoDisponivel != false) lerOleo(aoMedir) else { lerExtra(EXTRAS_FOCO, aoMedir); null }
             medir(Dado.SONDA1, aoMedir)
-            agua = medir(Dado.AGUA, aoMedir)
+            aguaNova = if (vezDaTemperatura) medir(Dado.AGUA, aoMedir).also { agua = it } else { medir(Dado.CARGA, aoMedir); null }
         } else {
             giro = medir(Dado.GIRO, aoMedir)
-            agua = medir(Dado.AGUA, aoMedir)
+            aguaNova = medir(Dado.AGUA, aoMedir).also { agua = it }
             oleo = lerOleo(aoMedir)
             repeat(2) { lerExtra(Dado.EXTRAS, aoMedir) }
         }
         if (ciclos++ % (if (foco) 5 else 10) == 0) tensao()?.let { volts = it; aoMedir(Dado.VOLTS, it) }
         return Medidas(
-            agua = Elm.temperatura(agua),
+            agua = Elm.temperatura(aguaNova),
             oleo = oleo,
             rpm = Elm.rotacao(giro),
             volts = volts,
-            respondeu = giro != null || agua != null
+            respondeu = giro != null || aguaNova != null
         )
     }
 
@@ -165,7 +168,7 @@ class Sessao(private val transporte: Transporte, private val registrar: (String)
         // Carros anteriores ao CAN usam o servico 05.
         return listOf("05", "06").mapNotNull { t ->
             val b = Elm.dados(comando("05${t}01"), "45${t}01").firstOrNull()?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
-            "Teste $t da sonda 1 (${TESTES[t.toInt()]}): ${b[0] * 4} ms" + if (b.size >= 3) ", aceito de ${b[1] * 4} a ${b[2] * 4} ms" else ""
+            "Teste $t da sonda 1 (${TESTES[t.toInt()]}): ${b[0] * 4} ms" + if (b.size >= 3) ", aceito de ${b[1] * 4} a ${b[2] * 4} ms, " + (if (b[0] in b[1]..b[2]) "passou" else "reprovou") else ""
         }
     }
 
@@ -224,7 +227,7 @@ class Sessao(private val transporte: Transporte, private val registrar: (String)
     }
 
     private companion object {
-        val EXTRAS_FOCO = listOf(Dado.CARGA, Dado.LONGO, Dado.VELOCIDADE, Dado.MALHA, Dado.AR)
+        val EXTRAS_FOCO = listOf(Dado.VELOCIDADE, Dado.LONGO, Dado.MALHA, Dado.VELOCIDADE, Dado.LONGO, Dado.MALHA, Dado.VELOCIDADE, Dado.AR)
         val TESTES = mapOf(
             5 to "tempo de rica para pobre", 6 to "tempo de pobre para rica", 7 to "menor tensão", 8 to "maior tensão",
             9 to "tempo entre trocas", 10 to "período"

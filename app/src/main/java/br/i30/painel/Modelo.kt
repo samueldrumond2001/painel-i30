@@ -129,5 +129,7 @@ object Demo {
 
     fun sonda1(ms: Long) = .45f + .38f * kotlin.math.tanh(3 * kotlin.math.sin(ms / 1250.0 * 2 * Math.PI)).toFloat()
     fun sonda2(ms: Long) = .68f + .02f * kotlin.math.sin(ms / 1700.0).toFloat()
+    val CONCLUSAO = Conclusao(Situacao.SEM_DEFEITO, "Sonda 1 respondeu bem", "Foi rápida em 6 de 6 trechos.", emptyList(),
+        listOf("Motor quente", "Giro constante", "Marcha lenta", "Acelerar e soltar").map { Etapa(it, 1, 1, "") })
     val TENDENCIA = Tendencia(aquecimento = 6f, parado = 94, curto = 1f)
 }

@@ -1,24 +1,56 @@
-# Rodagem e relatório
+# Rodagem, análise e relatório
 
-A gravação guarda o que os sensores mostraram durante uma rodagem e monta um relatório para achar defeitos, como uma luz de injeção que acende com `P0133`.
+O app acompanha as duas sondas e a mistura durante a rodagem, aponta a causa mais provável de uma luz de injeção com `P0133` e guarda tudo em um arquivo para analisar depois.
 
 ## Gravar
 
-1. Com o motor ligado e o OBD conectado, abra **Sondas** e toque em **Gravar rodagem** antes de sair.
-2. Rode normalmente. Pode trocar de tela ou de app, a gravação continua.
-3. Ao chegar, com o carro parado, toque em **Parar gravação**.
+Não precisa fazer nada: a gravação começa quando o motor liga e termina 1 minuto depois que ele para. Rodagens de menos de 1 minuto são descartadas. Em **Ajustes** dá para desligar a opção **Gravar toda rodagem sozinho**.
 
-Para avaliar as sondas, o motor precisa estar quente e em giro constante, entre 1.500 e 3.500 rpm. Um trecho de estrada serve. Parado, segure 2.500 rpm por 1 minuto.
+Também dá para usar os botões **Gravar rodagem** e **Parar gravação** nas telas Sondas e Análise. Se você parar, ela só recomeça sozinha na próxima vez que ligar o motor.
 
-Se o carro for desligado sem parar a gravação, ela termina sozinha depois de 2 minutos. Se a central desligar antes, o arquivo é recuperado na próxima vez que o app abrir.
+Se a central desligar antes do fim, o arquivo é recuperado na próxima vez que o app abrir.
+
+## Ver a causa provável
+
+A tela **Análise** mostra a causa com mais pistas, o motivo e o que conferir primeiro. Ao lado ficam as outras causas possíveis e o que já foi medido:
+
+| Medida | Como conseguir |
+|---|---|
+| Motor quente | arrefecimento em 74 °C ou mais |
+| Giro constante | 1 minuto entre 1.500 e 3.400 rpm, sem mexer no pé |
+| Marcha lenta | 30 segundos parado |
+| Acelerar e soltar | 3 vezes, parado e em ponto morto: ir a 3.500 rpm e soltar |
+
+Quase tudo isso acontece em uma viagem comum. Para fazer parado, escolha um lugar aberto e ventilado.
+
+Enquanto a rodagem atual ainda junta dados, a tela mostra a conclusão da anterior. As regras estão em [Sondas do i30 2.0 e o código P0133](sondas-i30.md).
+
+## Quando a luz acende
+
+Durante a gravação, o app consulta os códigos a cada 30 segundos. Se um código aparecer, o relatório marca o minuto e como o motor estava: giro, velocidade, carga, temperatura e mistura.
 
 ## Enviar
 
-Toque em **Enviar para a nuvem**. O app abre a tela de envio do Google Drive com o arquivo, e falta só escolher a pasta e salvar. É preciso ter o Google Drive instalado e uma conta na central. Sem ele, o Android pergunta por onde enviar. Em **Ajustes** dá para perguntar sempre.
+Toque em **Enviar para a nuvem** e escolha a última rodagem ou todas. O app abre a tela de envio do Google Drive com os arquivos, e falta só escolher a pasta e salvar. É preciso ter o Google Drive instalado e uma conta na central. Sem ele, o Android pergunta por onde enviar. Em **Ajustes** dá para perguntar sempre.
 
 O app não tem acesso à conta nem à senha, e só sai da central o arquivo que você enviar. Ele não contém localização.
 
 Uma cópia fica na pasta **Download**, para levar por pendrive. O app guarda as 20 rodagens mais novas, e as cópias em Download não são apagadas.
+
+## Analisar no computador
+
+Com o Node.js instalado:
+
+```
+node ferramentas/analisar-rodagem.mjs rodagem-i30-20260101-080000.csv
+```
+
+Aceita vários arquivos ou uma pasta inteira, o que ajuda a comparar rodagens quando a falha vai e volta. O comando cria `analise-i30.html`, uma página que abre sem internet, com:
+
+- tabela das rodagens com códigos e conclusão
+- gráficos das sondas, da mistura, da rotação, das temperaturas e da velocidade
+- lista dos momentos fora do normal; tocar em um deles aproxima os gráficos naquele ponto
+- relatório completo
 
 ## O arquivo
 
@@ -27,9 +59,11 @@ Uma cópia fica na pasta **Download**, para levar por pendrive. O app guarda as 
 | Parte | O que traz |
 |---|---|
 | Início | luz da injeção, códigos de falha, retrato do momento da falha e testes que o próprio carro faz na sonda 1 |
-| Pistas | o que conferir primeiro |
-| Sonda 1 e sonda 2 | comportamento em trechos de 10 segundos, com o horário dos trechos ruins |
+| Conclusão | causa mais provável, pontos e motivo de cada causa e o que conferir primeiro |
+| O que foi medido | quanto já há de cada medida e o que falta |
+| Sonda 1 e sonda 2 | trocas em trechos de 10 segundos, tempo de troca e horário dos trechos ruins |
 | Mistura | correção na marcha lenta, andando e com carga alta |
+| Padrão usado | valores do manual |
 | Fora do normal | o que passou do limite, quando e por quanto tempo |
 | Sensores | mínimo, média, máximo e leituras por segundo |
 
@@ -41,19 +75,3 @@ tempo_s;sensor;valor
 0.23;sonda1_v;0.830
 0.39;correcao_curta_pct;4.688
 ```
-
-## Como as sondas são avaliadas
-
-A sonda 1 fica antes do catalisador e deve oscilar entre pobre (perto de 0,1 V) e rica (perto de 0,8 V). Um ciclo é ir de menos de 0,35 V a mais de 0,55 V.
-
-| Ciclos em 10 s | Resultado |
-|---|---|
-| 5 ou mais | Rápida |
-| 3 ou 4 | Normal |
-| menos de 3, entre 1.500 e 3.500 rpm | Lenta |
-
-O app não julga a sonda com o motor frio, com a injeção sem usar a sonda ou com menos de 4 leituras por segundo.
-
-A sonda 2 fica depois do catalisador e deve quase não oscilar em giro constante.
-
-Uma sonda 1 lenta nem sempre é defeito da sonda. Vazamento no escape perto dela, conector, fiação e mistura fora do normal causam o mesmo sintoma.

@@ -31,7 +31,7 @@ Para adaptador Wi-Fi, conecte a central à rede dele e use o campo **OBD Wi-Fi**
 
 Os limites de atenção e crítico podem ser mudados em **Ajustes**.
 
-Arraste para o lado para trocar entre **Temperaturas**, **Motor** e **Sondas**, ou toque no nome da tela. O arrastar pode ser desligado em **Ajustes**.
+Arraste para o lado para trocar entre **Temperaturas**, **Motor**, **Sondas** e **Análise**, ou toque no nome da tela. O arrastar pode ser desligado em **Ajustes**.
 
 ## Entender a tela Motor
 
@@ -44,9 +44,9 @@ Arraste para o lado para trocar entre **Temperaturas**, **Motor** e **Sondas**, 
 | No trânsito | maior temperatura com o carro parado | no limite de atenção do arrefecimento |
 | Ar que entra | temperatura do ar na admissão | não gera aviso |
 
-Toque em **Mistura** para abrir as sondas. A barra de baixo mostra os códigos de falha. Um código **pendente** apareceu, mas ainda não se repetiu o bastante para o carro confirmar.
+Toque em **Mistura** para abrir as sondas. A barra de baixo mostra os códigos de falha, e tocar nela abre a tela **Análise**. Um código **pendente** apareceu, mas ainda não se repetiu o bastante para o carro confirmar.
 
-Para gravar e enviar uma rodagem, veja [Rodagem e relatório](rodagem.md).
+As rodagens são gravadas sozinhas. Para entender a tela Análise e enviar uma rodagem, veja [Rodagem, análise e relatório](rodagem.md).
 
 ## Se algo der errado
 

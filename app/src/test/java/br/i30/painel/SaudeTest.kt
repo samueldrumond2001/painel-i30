@@ -65,13 +65,17 @@ class SaudeTest {
     }
 
     @Test fun sondaRapidaELenta() {
-        fun p(o: List<Ponto>, malha: Float? = MALHA_FECHADA, agua: Int? = 92, rpm: Int? = 2500) = AnaliseSonda.primeira(o, malha, agua, rpm)
+        fun p(o: List<Ponto>, malha: Float? = MALHA_FECHADA, agua: Int? = 92, giros: List<Float> = listOf(2400f, 2500f, 2450f)) =
+            AnaliseSonda.primeira(Sondas(o, giro = giros.mapIndexed { i, g -> Ponto(i * 1000L, g) }), malha, agua)
         assertEquals("Rápida", p(onda(1250)).estado)
         assertEquals("Lenta", p(onda(6000)).estado)
         assertEquals(Nivel.ATENCAO, p(onda(6000)).nivel)
-        assertEquals("Parada", p(onda(1250).map { it.copy(v = .45f) }).estado)
+        assertEquals("Tensão de fio aberto", p(onda(1250).map { it.copy(v = .45f) }).detalhe)
+        assertEquals("Não está oscilando", p(onda(1250).map { it.copy(v = .1f) }).detalhe)
         // Sem condicao de julgar, nao acusa a sonda.
-        assertNull(p(onda(6000), rpm = 800).nivel)
+        assertNull("acelerando", p(onda(6000), giros = listOf(1500f, 2300f, 3100f)).nivel)
+        assertNull("sem giro", p(onda(6000), giros = emptyList()).nivel)
+        assertEquals("marcha lenta tem o mesmo minimo", "Lenta", p(onda(6000), giros = listOf(780f, 800f, 790f)).estado)
         assertEquals("Aquecendo", p(onda(6000), agua = 40).estado)
         assertEquals("Em espera", p(onda(6000), malha = 1f).estado)
         assertEquals("Sem avaliar", p(onda(6000, taxa = 2)).estado)
@@ -83,5 +87,19 @@ class SaudeTest {
         var s = Sondas()
         for (t in 0..30_000L step 500) s = s.com(Dado.SONDA1, Ponto(t, .5f))
         assertEquals(20_000L, s.um.first().ms); assertEquals(30_000L, s.um.last().ms)
+    }
+
+    @Test fun segundaSondaComFioAberto() {
+        assertEquals("Estável", AnaliseSonda.segunda(onda(1250).map { it.copy(v = .72f) }).estado)
+        assertEquals("Tensão de fio aberto", AnaliseSonda.segunda(onda(1250).map { it.copy(v = .44f) }).detalhe)
+        assertEquals("Oscilando", AnaliseSonda.segunda(onda(1250)).estado)
+    }
+
+    @Test fun tempoDeTrocaMedeSubidaEDescida() {
+        // Sobe em 1 s e desce em 0,5 s, entre 0,1 e 0,9 V.
+        val p = listOf(0 to .1f, 200 to .1f, 1200 to .9f, 1400 to .9f, 1900 to .1f, 2100 to .1f).map { Ponto(it.first.toLong(), it.second) }
+        val (sobe, desce) = AnaliseSonda.trocas(p)
+        assertEquals(375f, sobe.single(), 1f); assertEquals(187.5f, desce.single(), 1f)
+        assertTrue("meia volta nao conta", AnaliseSonda.trocas(listOf(Ponto(0, .1f), Ponto(200, .5f), Ponto(400, .1f))).first.isEmpty())
     }
 }

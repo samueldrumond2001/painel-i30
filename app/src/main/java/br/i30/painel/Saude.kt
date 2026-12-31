@@ -168,11 +168,15 @@ object Saude {
 
 data class Ponto(val ms: Long, val v: Float)
 
-data class Sondas(val um: List<Ponto> = emptyList(), val dois: List<Ponto> = emptyList()) {
+data class Sondas(val um: List<Ponto> = emptyList(), val dois: List<Ponto> = emptyList(), val giro: List<Ponto> = emptyList()) {
     fun com(d: Dado, p: Ponto): Sondas {
         fun List<Ponto>.mais() = filter { p.ms - it.ms <= JANELA_MS } + p
-        return if (d == Dado.SONDA1) copy(um = um.mais()) else copy(dois = dois.mais())
+        return when (d) { Dado.SONDA1 -> copy(um = um.mais()); Dado.SONDA2 -> copy(dois = dois.mais()); Dado.GIRO -> copy(giro = giro.mais()); else -> this }
     }
+
+    /** Acelerando ou soltando, a sonda sai do ritmo sem ter defeito. */
+    val giroConstante: Boolean
+        get() = giro.size >= 3 && giro.minOf { it.v }.let { m -> val x = giro.maxOf { it.v }; m >= 500 && x <= Manual.GIRO_MAX && x - m <= 500 }
 
     companion object { const val JANELA_MS = 10_000L }
 }
@@ -201,25 +205,40 @@ object AnaliseSonda {
         return if (dur <= 0) 0f else (p.size - 1) * 1000f / dur
     }
 
-    fun primeira(p: List<Ponto>, malha: Float?, agua: Int?, rpm: Int?): Parecer {
+    /** Tempo, em ms, de cada subida de 0,3 a 0,6 V e de cada descida. Entre duas leituras, supoe uma reta. */
+    fun trocas(p: List<Ponto>): Pair<List<Float>, List<Float>> = subidas(p) to subidas(p.map { it.copy(v = .9f - it.v) })
+
+    private fun subidas(p: List<Ponto>): List<Float> = buildList {
+        var saiu: Float? = null
+        for ((a, b) in p.zipWithNext()) {
+            fun em(v: Float) = a.ms + (b.ms - a.ms) * (v - a.v) / (b.v - a.v)
+            if (a.v <= .3f && b.v > .3f) saiu = em(.3f)
+            if (b.v <= .3f) saiu = null
+            if (b.v >= .6f) { saiu?.let { add(em(.6f) - it) }; saiu = null }
+        }
+    }
+
+    fun primeira(s: Sondas, malha: Float?, agua: Int?): Parecer {
+        val p = s.um
         if (p.size < 3) return Parecer("--", "Sem leitura")
         if (p.last().ms - p.first().ms < 8000) return Parecer("Medindo", "Aguarde 10 segundos")
-        if (agua != null && agua < 70) return Parecer("Aquecendo", "Avalie com o motor quente")
+        if (agua != null && agua < Manual.AGUA_MIN) return Parecer("Aquecendo", "Avalie com o motor quente")
         if (malha != null && malha != MALHA_FECHADA) return Parecer("Em espera", "A injeção não a está usando")
         if (taxa(p) < 4f) return Parecer("Sem avaliar", "O adaptador lê devagar demais")
         val c = ciclos(p)
         val vezes = if (c == 1) "1 ciclo em 10 s" else "$c ciclos em 10 s"
         return when {
-            amplitude(p) < .2f -> Parecer("Parada", "Não está oscilando", Nivel.ATENCAO)
+            amplitude(p) < Manual.CURSO_MIN -> Parecer("Parada", if (p.all { it.v in Manual.FIO_ABERTO }) "Tensão de fio aberto" else "Não está oscilando", Nivel.ATENCAO)
             c >= 5 -> Parecer("Rápida", vezes, Nivel.IDEAL)
-            c >= 3 -> Parecer("Normal", vezes, Nivel.IDEAL)
-            rpm != null && rpm in 1500..3500 -> Parecer("Lenta", vezes, Nivel.ATENCAO)
-            else -> Parecer("Sem avaliar", "Segure 2.500 rpm por 10 s")
+            c >= Manual.TROCAS_MIN -> Parecer("Normal", vezes, Nivel.IDEAL)
+            s.giroConstante -> Parecer("Lenta", vezes, Nivel.ATENCAO)
+            else -> Parecer("Sem avaliar", "Mantenha o giro constante")
         }
     }
 
     fun segunda(p: List<Ponto>): Parecer = when {
         p.size < 3 -> Parecer("--", "Sem leitura")
+        p.last().ms - p.first().ms >= 8000 && p.all { it.v in Manual.FIO_ABERTO } -> Parecer("Parada", "Tensão de fio aberto", Nivel.ATENCAO)
         amplitude(p) < .3f -> Parecer("Estável", "Quase não oscila, normal", Nivel.IDEAL)
         else -> Parecer("Oscilando", "Comum ao acelerar e soltar")
     }

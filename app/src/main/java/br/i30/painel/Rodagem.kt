@@ -8,8 +8,16 @@ import java.util.Locale
 /** Uma gravacao pronta. */
 data class Rodagem(val arquivo: File, val segundos: Int)
 
-/** [inicio] e o relogio do aparelho quando esta gravando. */
-data class Gravacao(val inicio: Long? = null, val guardadas: Int = 0, val ultima: Rodagem? = null, val recado: String? = null)
+/** [inicio] e o relogio do aparelho quando esta gravando. [arquivos] vem da mais nova para a mais antiga. */
+data class Gravacao(
+    val inicio: Long? = null, val automatica: Boolean = false, val arquivos: List<File> = emptyList(), val ultima: Rodagem? = null, val recado: String? = null
+)
+
+/** A conclusao da rodagem que esta sendo gravada e a da ultima guardada. */
+data class Analises(val atual: Conclusao? = null, val anterior: Conclusao? = null) {
+    /** Enquanto a atual ainda junta dados, vale a anterior. */
+    val mostrar get() = atual?.takeIf { it.situacao != Situacao.COLETANDO } ?: anterior ?: atual
+}
 
 /**
  * Escreve a rodagem em texto simples: tempo;sensor;valor. Linhas com # sao anotacoes.
@@ -51,6 +59,10 @@ class Gravador(pasta: File, nome: String, private val inicioMs: Long, cabecalho:
 
 object Rodagens {
     const val GUARDAR = 20
+    const val AUTOMATICA = "Gravação automática"
+
+    /** Gravada sozinha e curta demais para servir: so uma manobra na garagem. */
+    fun descartavel(f: File) = duracao(f) < 60 && f.useLines { linhas -> linhas.take(4).any { AUTOMATICA in it } }
 
     /** Monta o arquivo final: o relatorio em cima e todas as medidas embaixo. */
     fun concluir(parcial: File, agua: Limites, oleo: Limites): File {

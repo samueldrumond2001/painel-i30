@@ -27,9 +27,11 @@ O ELM327 é um tradutor: o app manda um comando em texto terminado por `\r`, o a
 | `0114` `0115` | sonda 1 e sonda 2 | A ÷ 200 V |
 | `ATRV` | bateria | medida pelo próprio adaptador |
 
-Rotação e temperaturas são lidas em todos os ciclos, e as demais se revezam. Com a tela Sondas aberta ou durante uma gravação, a sonda 1 passa a ser lida entre todas as outras.
+Rotação e temperaturas são lidas em todos os ciclos, e as demais se revezam. Com a tela Sondas ou Análise aberta, ou durante uma gravação, a sonda 1 passa a ser lida entre todas as outras.
 
 ## Falhas
+
+Durante uma gravação, os códigos são consultados a cada 30 segundos, para marcar quando um deles aparece.
 
 | Comando | Leitura |
 |---|---|

@@ -79,8 +79,8 @@ class SessaoTest {
         val f = carro("0114" to "41 14 5A FF\r", "0115" to "41 15 88 FF\r", "0106" to "41 06 82\r"); val s = Sessao(f) {}
         s.acharCarro(); s.verificarSensores(); f.pedidos.clear()
         val lidos = mutableListOf<Pair<Dado, Float>>()
-        repeat(10) { s.ciclo(foco = true) { d, v -> lidos += d to v } }
-        assertEquals(50, f.pedidos.count { it == "0114" })
+        repeat(20) { s.ciclo(foco = true) { d, v -> lidos += d to v } }
+        assertEquals(100, f.pedidos.count { it == "0114" })
         assertEquals(.45f, lidos.first { it.first == Dado.SONDA1 }.second, .001f)
         assertEquals(1.56f, lidos.first { it.first == Dado.CURTO }.second, .01f)
         assertTrue(f.pedidos.containsAll(listOf("0104", "0107", "010D", "0103", "010F")))
@@ -125,6 +125,6 @@ class SessaoTest {
 
     @Test fun testeDaSondaAntesDoCan() = runTest {
         val s = Sessao(carro("050501" to "45 05 01 12 00 19\r")) {}
-        assertEquals(listOf("Teste 05 da sonda 1 (tempo de rica para pobre): 72 ms, aceito de 0 a 100 ms"), s.testesSonda())
+        assertEquals(listOf("Teste 05 da sonda 1 (tempo de rica para pobre): 72 ms, aceito de 0 a 100 ms, passou"), s.testesSonda())
     }
 }

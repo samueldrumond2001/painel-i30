@@ -45,12 +45,12 @@ import kotlin.math.sin
 val FundoCartao = Color(0xFF050B1F)
 
 @Composable
-fun MotorPagina(e: EstadoPainel, agua: Limites, verSondas: () -> Unit) {
+fun MotorPagina(e: EstadoPainel, agua: Limites, verSondas: () -> Unit, verAnalise: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(top = 12.dp), Arrangement.spacedBy(16.dp)) {
         for (linha in Saude.avaliar(e, agua).chunked(3)) Row(Modifier.fillMaxWidth().weight(1f), Arrangement.spacedBy(18.dp)) {
             for (a in linha) CartaoMotor(a, Saude.zonas(a.item, agua), Modifier.weight(1f).fillMaxHeight(), if (a.item == Item.MISTURA) verSondas else null)
         }
-        FaixaFalhas(e)
+        FaixaFalhas(e, verAnalise)
     }
 }
 
@@ -131,13 +131,14 @@ private fun MiniMostrador(a: Avaliacao, zonas: List<Pair<Float, Nivel>>, modifie
 }
 
 @Composable
-private fun FaixaFalhas(e: EstadoPainel) {
+private fun FaixaFalhas(e: EstadoPainel, verAnalise: () -> Unit) {
     val f = e.falhas
     val todas = f?.todas.orEmpty()
     val tem = todas.isNotEmpty() || f?.luz == true
     val forma = RoundedCornerShape(14.dp)
     Row(
-        Modifier.fillMaxWidth().height(92.dp).background(FundoCartao, forma).border(if (tem) 3.dp else 1.5.dp, if (tem) Cores.ambar else Cores.grade, forma).padding(horizontal = 22.dp),
+        Modifier.fillMaxWidth().height(92.dp).clip(forma).background(FundoCartao).border(if (tem) 3.dp else 1.5.dp, if (tem) Cores.ambar else Cores.grade, forma)
+            .let { if (tem) it.clickable(role = Role.Button, onClickLabel = "Ver a análise", onClick = verAnalise) else it }.padding(horizontal = 22.dp),
         Arrangement.spacedBy(16.dp), Alignment.CenterVertically
     ) {
         if (f != null) Icone(if (tem) Icones.ATENCAO else Icones.IDEAL, 34.dp, if (tem) Cores.ambar else Color(0xFF5F94FF))

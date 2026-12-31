@@ -29,24 +29,24 @@ import br.i30.painel.Saude
 import br.i30.painel.Sensor
 import kotlinx.coroutines.launch
 
-private val PAGINAS = listOf("Temperaturas", "Motor", "Sondas")
+private val PAGINAS = listOf("Temperaturas", "Motor", "Sondas", "Análise")
 
-/** Muitas voltas das mesmas tres telas: da para arrastar sempre, para qualquer lado. */
-const val TOTAL_PAGINAS = 3000
-const val PAGINA_INICIAL = 1500
+/** Muitas voltas das mesmas telas: da para arrastar sempre, para qualquer lado. */
+const val TOTAL_PAGINAS = 4000
+const val PAGINA_INICIAL = 2000
 
 @Composable
 fun PrincipalTela(e: EstadoPainel, pager: PagerState, limites: (Sensor) -> Limites, acoes: AcoesPainel) {
     val escopo = rememberCoroutineScope()
-    val atual = pager.targetPage.mod(3)
+    val atual = pager.targetPage.mod(PAGINAS.size)
     fun ir(n: Int) {
-        val passo = when (val d = n - atual) { 2 -> -1; -2 -> 1; else -> d }
+        val passo = when (val d = n - atual) { 3 -> -1; -3 -> 1; else -> d }
         if (passo != 0) escopo.launch { pager.animateScrollToPage(pager.targetPage + passo) }
     }
     // O alerta critico precisa aparecer inteiro, esteja em que tela estiver.
     LaunchedEffect(e.critico != null) { if (e.critico != null) ir(0) }
     DisposableEffect(pager.settledPage) {
-        Monitor.telaSondas = pager.settledPage.mod(3) == 2
+        Monitor.telaSondas = pager.settledPage.mod(PAGINAS.size) >= 2
         onDispose { Monitor.telaSondas = false }
     }
     val agua = limites(Sensor.AGUA)
@@ -76,10 +76,11 @@ fun PrincipalTela(e: EstadoPainel, pager: PagerState, limites: (Sensor) -> Limit
             flingBehavior = PagerDefaults.flingBehavior(pager, snapPositionalThreshold = .12f)
         ) { p ->
             Box(Modifier.fillMaxSize().padding(horizontal = 28.dp)) {
-                when (p.mod(3)) {
+                when (p.mod(PAGINAS.size)) {
                     0 -> TemperaturasPagina(e, limites, acoes)
-                    1 -> MotorPagina(e, agua) { ir(2) }
-                    else -> SondasPagina(e)
+                    1 -> MotorPagina(e, agua, { ir(2) }) { ir(3) }
+                    2 -> SondasPagina(e)
+                    else -> AnalisePagina(e)
                 }
             }
         }

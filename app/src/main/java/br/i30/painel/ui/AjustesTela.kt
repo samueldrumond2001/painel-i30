@@ -60,13 +60,14 @@ fun AjustesTela(voltar: () -> Unit, trocarAdaptador: () -> Unit, demonstrar: () 
                     Botao("Trocar", Modifier.weight(1f), aoTocar = trocarAdaptador)
                     Botao("Parar leitura", Modifier.weight(1f), aoTocar = parar)
                 }
-                Spacer(Modifier.height(6.dp))
                 var som by remember { mutableStateOf(Monitor.prefs.som) }
                 Opcao("Som do alerta", som) { som = !som; Monitor.prefs.som = som; if (som) Monitor.tocar() }
                 var boot by remember { mutableStateOf(Monitor.prefs.iniciarAoLigar) }
                 Opcao("Iniciar junto com a multimídia", boot) { boot = !boot; Monitor.prefs.iniciarAoLigar = boot }
                 var arrastar by remember { mutableStateOf(Monitor.prefs.arrastar) }
                 Opcao("Arrastar para trocar de tela", arrastar) { arrastar = !arrastar; Monitor.prefs.arrastar = arrastar }
+                var sempre by remember { mutableStateOf(Monitor.prefs.gravarSempre) }
+                Opcao("Gravar toda rodagem sozinho", sempre) { sempre = !sempre; Monitor.prefs.gravarSempre = sempre }
                 var drive by remember { mutableStateOf(Monitor.prefs.enviarAoDrive) }
                 Opcao("Enviar rodagens para", drive, "Google Drive", "Perguntar") { drive = !drive; Monitor.prefs.enviarAoDrive = drive }
                 Spacer(Modifier.weight(1f))
@@ -102,5 +103,5 @@ private fun Passo(nome: String, valor: Int, menos: () -> Unit, mais: () -> Unit)
 private fun Opcao(nome: String, ligado: Boolean, sim: String = "Ligado", nao: String = "Desligado", trocar: () -> Unit) =
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
         Texto(nome, 21, Modifier.weight(1f))
-        Botao(if (ligado) sim else nao, Modifier.width(186.dp), fundo = if (ligado) Cores.luz else Cores.botao, cor = if (ligado) Color.White else Cores.letra, aoTocar = trocar)
+        Botao(if (ligado) sim else nao, Modifier.width(186.dp), altura = 50.dp, fundo = if (ligado) Cores.luz else Cores.botao, cor = if (ligado) Color.White else Cores.letra, aoTocar = trocar)
     }

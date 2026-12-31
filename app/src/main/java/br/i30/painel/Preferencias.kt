@@ -50,6 +50,11 @@ class Preferencias(contexto: Context) {
         get() = p.getBoolean("arrastar", true)
         set(v) = p.edit { putBoolean("arrastar", v) }
 
+    /** Grava toda rodagem sozinho: a falha que vai e volta nao avisa quando vem. */
+    var gravarSempre: Boolean
+        get() = p.getBoolean("gravarSempre", true)
+        set(v) = p.edit { putBoolean("gravarSempre", v) }
+
     /** Abre o Google Drive direto; desligado, pergunta por onde enviar. */
     var enviarAoDrive: Boolean
         get() = p.getBoolean("enviarAoDrive", true)

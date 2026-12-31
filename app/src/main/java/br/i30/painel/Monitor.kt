@@ -46,7 +46,9 @@ object Monitor {
     private const val PARADO_MAX_MS = 5 * 60_000L
     private const val VALIDADE_EXTRA_MS = 40_000L
     private const val FALHAS_A_CADA_MS = 60_000L
+    private const val FALHAS_GRAVANDO_MS = 30_000L
     private const val FIM_SEM_CARRO_MS = 120_000L
+    private const val FIM_MOTOR_PARADO_MS = 60_000L
 
     private lateinit var app: Context
     lateinit var prefs: Preferencias
@@ -60,10 +62,18 @@ object Monitor {
     val sondas = _sondas.asStateFlow()
     private val _gravacao = MutableStateFlow(Gravacao())
     val gravacao = _gravacao.asStateFlow()
+    private val _analises = MutableStateFlow(Analises())
+    val analises = _analises.asStateFlow()
 
     private val acompanhamento = Acompanhamento()
     private val quando = ConcurrentHashMap<Dado, Long>()
     @Volatile private var gravador: Gravador? = null
+    @Volatile private var investigador: Investigador? = null
+    @Volatile private var inicioGravacao = 0L
+    @Volatile private var falhasNaGravacao: Falhas? = null
+    @Volatile private var retratos = emptyList<String>()
+    /** Quem parou foi o usuario: nao recomeca sozinho ate o motor desligar. */
+    @Volatile private var paradaPeloUsuario = false
     @Volatile private var ultimaResposta = 0L
     private val pasta by lazy { File(app.filesDir, "rodagens") }
 
@@ -87,6 +97,7 @@ object Monitor {
         escopo.launch(Dispatchers.IO) {
             Rodagens.interrompidas(pasta).forEach(::guardar)
             contarRodagens(null)
+            analisarUltima()
         }
     }
 
@@ -131,6 +142,7 @@ object Monitor {
         ultimaAgua = 0; ultimoOleo = 0; ultimoGiro = 0
         acompanhamento.limpar(); quando.clear()
         _sondas.value = Sondas()
+        paradaPeloUsuario = false
         _estado.value = EstadoPainel(fase = fase)
     }
 
@@ -213,13 +225,14 @@ object Monitor {
                     focoAntes = foco
                     val m = s.ciclo(foco, ::receber)
                     publicar(m, s.oleoDisponivel)
-                    if (m.respondeu && SystemClock.elapsedRealtime() - falhasEm > FALHAS_A_CADA_MS) {
+                    if (m.respondeu && SystemClock.elapsedRealtime() - falhasEm > (if (gravador != null) FALHAS_GRAVANDO_MS else FALHAS_A_CADA_MS)) {
                         falhasEm = SystemClock.elapsedRealtime()
-                        s.falhas()?.let { f -> _estado.update { it.copy(falhas = f) } }
+                        s.falhas()?.let { f -> _estado.update { it.copy(falhas = f) }; compararFalhas(s, f) }
                     }
                     falhas = if (m.respondeu) 0 else falhas + 1
                     val agora = SystemClock.elapsedRealtime()
                     if (m.rpm != 0) paradoDesde = 0 else if (paradoDesde == 0L) paradoDesde = agora
+                    gravarSozinho(m.rpm ?: 0, if (paradoDesde == 0L) 0 else agora - paradoDesde)
                     if (paradoDesde != 0L && agora - paradoDesde > PARADO_MAX_MS) { soTensao = true; break }
                     if (!foco) delay(200)
                 }
@@ -232,6 +245,7 @@ object Monitor {
     /** Com o motor desligado so consulta a tensao, que o adaptador mede sozinho, sem acordar o carro. */
     private suspend fun esperarMotor(s: Sessao, soTensao: Boolean, semCarroDesde: Long) {
         registro.anotar("Motor desligado ou carro sem resposta: leituras pausadas")
+        paradaPeloUsuario = false
         _estado.update { it.copy(fase = Fase.AGUARDANDO_CARRO, dados = emptyMap()) }
         val inicio = SystemClock.elapsedRealtime()
         var menor = Float.MAX_VALUE
@@ -256,7 +270,8 @@ object Monitor {
         val agora = SystemClock.elapsedRealtime()
         ultimaResposta = agora
         gravador?.anotar(agora, d, v)
-        if (d == Dado.SONDA1 || d == Dado.SONDA2) _sondas.update { it.com(d, Ponto(agora, v)) }
+        investigador?.medir((agora - inicioGravacao) / 1000f, d, v)
+        if (d == Dado.SONDA1 || d == Dado.SONDA2 || d == Dado.GIRO) _sondas.update { it.com(d, Ponto(agora, v)) }
         if (d in Dado.EXTRAS) {
             quando[d] = agora
             _estado.update { it.copy(dados = it.dados + (d to v)) }
@@ -282,7 +297,12 @@ object Monitor {
         }
         anotarHistorico(agora / 1000f, 5f)
         conferirSilencio()
+        investigador?.let { i ->
+            if (agora - concluidoEm > 2000) { concluidoEm = agora; val c = i.concluir(); _analises.update { it.copy(atual = c) } }
+        }
     }
+
+    private var concluidoEm = 0L
 
     private fun leitura(s: Sensor, v: Int) = Leitura(v, alarme.avaliar(s, v, prefs.limites(s))!!)
 
@@ -300,7 +320,13 @@ object Monitor {
 
     val versao: String get() = app.packageManager.getPackageInfo(app.packageName, 0).versionName ?: ""
 
-    fun gravar() {
+    private fun gravarSozinho(rpm: Int, paradoMs: Long) {
+        if (rpm == 0 && paradoMs > 0) paradaPeloUsuario = false
+        if (gravador != null) { if (_gravacao.value.automatica && paradoMs > FIM_MOTOR_PARADO_MS) encerrar() }
+        else if (prefs.gravarSempre && !paradaPeloUsuario && rpm > 400) gravar(automatica = true)
+    }
+
+    fun gravar(automatica: Boolean = false) {
         if (gravador != null || _gravacao.value.inicio != null) return
         val s = sessao
         if (_estado.value.fase != Fase.LENDO || s == null) {
@@ -308,17 +334,24 @@ object Monitor {
             return
         }
         val agora = SystemClock.elapsedRealtime()
-        _gravacao.update { it.copy(inicio = agora, recado = null) }
+        _gravacao.update { it.copy(inicio = agora, automatica = automatica, recado = null) }
         escopo.launch(Dispatchers.IO) {
             try {
                 val nome = "rodagem-i30-" + SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ROOT).format(Date())
-                val g = Gravador(pasta, nome, agora, listOf(
+                val cabecalho = listOf(
                     "Painel i30 $versao, início em " + SimpleDateFormat("dd/MM/yyyy HH:mm:ss", Locale.ROOT).format(Date()),
-                    "Sensores que o carro informa: " + s.suportados.sorted().joinToString(" ") { "%02X".format(it) }
-                ))
-                gravador = g
+                    if (automatica) Rodagens.AUTOMATICA else "Gravação pedida pelo usuário",
+                    Investigador.SENSORES + " " + s.suportados.sorted().joinToString(" ") { "%02X".format(it) }
+                )
+                inicioGravacao = agora
+                falhasNaGravacao = null; retratos = emptyList()
+                investigador = Investigador().also { cabecalho.forEach(it::anotacao) }
+                gravador = Gravador(pasta, nome, agora, cabecalho)
                 ultimaResposta = agora
-                g.comentar(textoFalhas("no início", s.falhas()) + s.retrato() + s.testesSonda())
+                val f = s.falhas()
+                falhasNaGravacao = f
+                retratos = s.retrato()
+                comentar(textoFalhas("no início", f) + retratos + s.testesSonda())
             } catch (e: IOException) {
                 registro.anotar("Gravação: ${e.message}")
                 if (gravador == null) _gravacao.update { it.copy(inicio = null, recado = "Não consegui começar a gravar") }
@@ -328,24 +361,60 @@ object Monitor {
 
     private fun textoFalhas(momento: String, f: Falhas?): List<String> {
         if (f == null) return listOf("Códigos de falha $momento: o carro não informou")
-        val codigos = f.confirmadas.map { "$it ${Codigos.explicar(it)}" } + f.pendentes.map { "$it ${Codigos.explicar(it)} (pendente)" }
+        val codigos = f.todas.map { nomear(it, it in f.pendentes) }
         return listOf("Luz da injeção $momento: " + (if (f.luz) "acesa" else "apagada"), "Códigos de falha $momento: " + codigos.joinToString("; ").ifEmpty { "nenhum" })
     }
 
+    private fun comentar(linhas: List<String>) {
+        gravador?.comentar(linhas)
+        investigador?.let { linhas.forEach(it::anotacao) }
+    }
+
+    /** Marca o momento em que a luz ou um codigo aparece durante a gravacao. */
+    private suspend fun compararFalhas(s: Sessao, f: Falhas) {
+        if (gravador == null) return
+        val antes = falhasNaGravacao
+        falhasNaGravacao = f
+        if (antes == null) return comentar(textoFalhas("no início", f)) // a primeira consulta falhou
+        val seg = ((SystemClock.elapsedRealtime() - inicioGravacao) / 1000).toInt()
+        val hora = "Aos %02d:%02d".format(seg / 60, seg % 60)
+        val novos = f.todas - antes.todas.toSet()
+        val confirmados = f.confirmadas.filter { it in antes.pendentes }
+        if (novos.isNotEmpty()) comentar(listOf("$hora apareceu " + novos.joinToString("; ") { nomear(it, it in f.pendentes) }) + s.retrato().filter { it !in retratos })
+        if (confirmados.isNotEmpty()) comentar(listOf("$hora passou de pendente a confirmado: " + confirmados.joinToString("; ") { nomear(it, false) }))
+        if (f.luz != antes.luz) comentar(listOf("$hora a luz da injeção " + if (f.luz) "acendeu" else "apagou"))
+    }
+
+    private fun nomear(codigo: String, pendente: Boolean) = "$codigo ${Codigos.explicar(codigo)}" + if (pendente) " (pendente)" else ""
+
+    fun pararGravacao() { paradaPeloUsuario = true; encerrar() }
+
     @Synchronized
-    fun pararGravacao() {
+    private fun encerrar() {
         val g = gravador ?: return
         gravador = null
+        investigador = null
         _gravacao.update { it.copy(inicio = null, recado = "Montando o relatório") }
         escopo.launch(Dispatchers.IO) {
             g.comentar(textoFalhas("no fim", _estado.value.falhas))
-            val pronto = guardar(g.fechar())
-            contarRodagens(if (pronto == null) "Não consegui guardar a rodagem" else null)
+            val parcial = g.fechar()
+            val curta = Rodagens.descartavel(parcial)
+            val pronto = guardar(parcial)
+            contarRodagens(if (curta) "Rodagem de menos de 1 minuto, não guardei" else if (pronto == null) "Não consegui guardar a rodagem" else null)
+            analisarUltima()
         }
+    }
+
+    /** A conclusao da ultima rodagem guardada, que tambem vale quando o app acabou de abrir. */
+    private fun analisarUltima() {
+        val f = _gravacao.value.arquivos.firstOrNull()
+        val c = f?.let { runCatching { it.useLines(block = Investigador::analisar) }.getOrNull() }
+        _analises.update { it.copy(atual = if (gravador == null) null else it.atual, anterior = c) }
     }
 
     /** Fecha o arquivo com o relatorio e deixa uma copia em Download, para levar por pendrive. */
     private fun guardar(parcial: File): File? = runCatching {
+        if (Rodagens.descartavel(parcial)) { parcial.delete(); return null }
         val f = Rodagens.concluir(parcial, prefs.limites(Sensor.AGUA), prefs.limites(Sensor.OLEO))
         runCatching { Baixados.salvar(app, f.name, "text/csv") { saida -> f.inputStream().use { it.copyTo(saida) } } }
             .onFailure { registro.anotar("Cópia em Download: ${it.message}") }
@@ -355,7 +424,7 @@ object Monitor {
 
     private fun contarRodagens(recado: String?) {
         val todas = Rodagens.listar(pasta)
-        _gravacao.update { it.copy(guardadas = todas.size, ultima = todas.firstOrNull()?.let { f -> Rodagem(f, Rodagens.duracao(f)) }, recado = recado) }
+        _gravacao.update { it.copy(arquivos = todas, ultima = todas.firstOrNull()?.let { f -> Rodagem(f, Rodagens.duracao(f)) }, recado = recado) }
     }
 
     fun recadoGravacao(texto: String?) = _gravacao.update { it.copy(recado = texto) }
@@ -407,7 +476,7 @@ object Monitor {
                 if (s.um.isNotEmpty() && agora - maxOf(s.um.last().ms, s.dois.lastOrNull()?.ms ?: 0L) > VALIDADE_MS) _sondas.value = Sondas()
             }
             // Desligou o carro sem parar a gravacao: encerra sozinho.
-            if (gravador != null && SystemClock.elapsedRealtime() - ultimaResposta > FIM_SEM_CARRO_MS) pararGravacao()
+            if (gravador != null && SystemClock.elapsedRealtime() - ultimaResposta > FIM_SEM_CARRO_MS) encerrar()
             val entrouEmAtencao = Sensor.entries.any {
                 val n = e.leitura(it)?.nivel
                 val subiu = n == Nivel.ATENCAO && (antes[it] == Nivel.IDEAL || antes[it] == Nivel.FRIO)

@@ -3,3 +3,5 @@ build/
 local.properties
 .idea/
 .kotlin/
+rodagem-i30-*.csv
+analise-i30.html
