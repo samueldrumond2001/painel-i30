@@ -1,5 +1,7 @@
 package br.i30.painel.obd
 
+import br.i30.painel.Dado
+
 /** Interpreta o texto que os adaptadores ELM327 (inclusive os clones) devolvem. */
 object Elm {
     private val ERROS = listOf(
@@ -59,6 +61,31 @@ object Elm {
 
     fun rotacao(bytes: List<Int>?): Int? =
         if (bytes == null || bytes.size < 2) null else (bytes[0] * 256 + bytes[1]) / 4
+
+    fun valor(d: Dado, b: List<Int>?): Float? {
+        val a = b?.firstOrNull() ?: return null
+        return when (d) {
+            Dado.GIRO -> rotacao(b)?.toFloat()
+            Dado.AGUA, Dado.OLEO, Dado.AR -> temperatura(b)?.toFloat()
+            Dado.CARGA -> a * 100f / 255f
+            Dado.CURTO, Dado.LONGO -> (a - 128) * 100f / 128f
+            Dado.SONDA1, Dado.SONDA2 -> a / 200f
+            Dado.VELOCIDADE, Dado.MALHA -> a.toFloat()
+            Dado.VOLTS -> null
+        }
+    }
+
+    fun codigo(a: Int, b: Int) = "PCBU"[a shr 6].toString() + "%X%X%02X".format((a shr 4) and 3, a and 15, b)
+
+    /** Codigos de falha. [servico] e "43" para os confirmados e "47" para os pendentes. */
+    fun codigos(bruto: String, servico: String): List<String> {
+        val variosQuadros = linhas(bruto).any { QUADRO.matches(it) }
+        return dados(bruto, servico).flatMap { b ->
+            // No CAN a resposta comeca pela quantidade; nos protocolos antigos sao so os pares, completados com zeros.
+            val pares = if (variosQuadros || b.size % 2 == 1) b.drop(1).take(2 * (b.firstOrNull() ?: 0)) else b
+            pares.chunked(2).filter { it.size == 2 && (it[0] != 0 || it[1] != 0) }.map { codigo(it[0], it[1]) }
+        }.distinct()
+    }
 
     fun tensao(bruto: String): Float? =
         linhas(bruto).firstNotNullOfOrNull { TENSAO.matchEntire(it)?.groupValues?.get(1)?.toFloatOrNull() }

@@ -48,7 +48,7 @@ fun DiagnosticoTela(voltar: () -> Unit) {
                 }
             }
             Botao("Salvar") {
-                val cabecalho = "Painel i30 1.0, Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}), ${Build.MANUFACTURER} ${Build.MODEL}\n" +
+                val cabecalho = "Painel i30 ${Monitor.versao}, Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}), ${Build.MANUFACTURER} ${Build.MODEL}\n" +
                     itens.joinToString("\n") { "${it.nome}: ${it.resultado}" }
                 escopo.launch {
                     recado = runCatching { withContext(Dispatchers.IO) { Monitor.registro.salvar(contexto, cabecalho) } }

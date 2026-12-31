@@ -17,6 +17,10 @@
     <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
 
+    <queries>
+        <package android:name="com.google.android.apps.docs" />
+    </queries>
+
     <application
         android:name=".App"
         android:allowBackup="false"
@@ -42,6 +46,16 @@
             android:name=".MonitorService"
             android:exported="false"
             android:foregroundServiceType="connectedDevice" />
+
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.arquivos"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/arquivos" />
+        </provider>
 
         <receiver android:name=".AoLigar" android:exported="true">
             <intent-filter>

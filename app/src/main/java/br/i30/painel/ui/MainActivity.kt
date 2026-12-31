@@ -11,6 +11,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -69,6 +70,7 @@ class MainActivity : ComponentActivity() {
             val estado by Monitor.estado.collectAsStateWithLifecycle()
             // Se o servico ja esta lendo (app reaberto), vai direto ao painel.
             var tela by rememberSaveable { mutableStateOf(if (Monitor.estado.value.agua != null) Tela.PAINEL else Tela.CONEXAO) }
+            val pager = rememberPagerState(PAGINA_INICIAL) { TOTAL_PAGINAS }
             var escolhendo by rememberSaveable { mutableStateOf(Monitor.prefs.destino == null) }
             BackHandler(tela == Tela.AJUSTES || tela == Tela.DIAGNOSTICO) { tela = if (tela == Tela.DIAGNOSTICO) Tela.AJUSTES else Tela.PAINEL }
             LaunchedEffect(tela, escolhendo, estado.fase, estado.agua != null) {
@@ -95,7 +97,7 @@ class MainActivity : ComponentActivity() {
                         demonstrar = demonstrar,
                         abrirPainel = { tela = Tela.PAINEL }
                     )
-                    Tela.PAINEL -> PainelTela(estado, Monitor.prefs::limites, AcoesPainel(
+                    Tela.PAINEL -> PrincipalTela(estado, pager, Monitor.prefs::limites, AcoesPainel(
                         ajustes = { tela = Tela.AJUSTES },
                         pararDemo = { if (Monitor.prefs.destino == null) Monitor.parar() else ligar(reiniciar = true) },
                         retomar = { ligar() },

@@ -65,6 +65,10 @@ fun AjustesTela(voltar: () -> Unit, trocarAdaptador: () -> Unit, demonstrar: () 
                 Opcao("Som do alerta", som) { som = !som; Monitor.prefs.som = som; if (som) Monitor.tocar() }
                 var boot by remember { mutableStateOf(Monitor.prefs.iniciarAoLigar) }
                 Opcao("Iniciar junto com a multimídia", boot) { boot = !boot; Monitor.prefs.iniciarAoLigar = boot }
+                var arrastar by remember { mutableStateOf(Monitor.prefs.arrastar) }
+                Opcao("Arrastar para trocar de tela", arrastar) { arrastar = !arrastar; Monitor.prefs.arrastar = arrastar }
+                var drive by remember { mutableStateOf(Monitor.prefs.enviarAoDrive) }
+                Opcao("Enviar rodagens para", drive, "Google Drive", "Perguntar") { drive = !drive; Monitor.prefs.enviarAoDrive = drive }
                 Spacer(Modifier.weight(1f))
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     Botao("Diagnóstico", Modifier.weight(1f), aoTocar = diagnostico)
@@ -95,8 +99,8 @@ private fun Passo(nome: String, valor: Int, menos: () -> Unit, mais: () -> Unit)
     }
 
 @Composable
-private fun Opcao(nome: String, ligado: Boolean, trocar: () -> Unit) =
+private fun Opcao(nome: String, ligado: Boolean, sim: String = "Ligado", nao: String = "Desligado", trocar: () -> Unit) =
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
         Texto(nome, 21, Modifier.weight(1f))
-        Botao(if (ligado) "Ligado" else "Desligado", Modifier.width(172.dp), fundo = if (ligado) Cores.luz else Cores.botao, cor = if (ligado) Color.White else Cores.letra, aoTocar = trocar)
+        Botao(if (ligado) sim else nao, Modifier.width(186.dp), fundo = if (ligado) Cores.luz else Cores.botao, cor = if (ligado) Color.White else Cores.letra, aoTocar = trocar)
     }

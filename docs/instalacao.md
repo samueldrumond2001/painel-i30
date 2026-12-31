@@ -31,6 +31,23 @@ Para adaptador Wi-Fi, conecte a central à rede dele e use o campo **OBD Wi-Fi**
 
 Os limites de atenção e crítico podem ser mudados em **Ajustes**.
 
+Arraste para o lado para trocar entre **Temperaturas**, **Motor** e **Sondas**, ou toque no nome da tela. O arrastar pode ser desligado em **Ajustes**.
+
+## Entender a tela Motor
+
+| Cartão | O que mostra | Fica em atenção |
+|---|---|---|
+| Bateria | tensão com o motor ligado | fora de 13,2 a 14,9 V por 20 s |
+| Mistura | quanto a injeção está corrigindo | acima de 10 % para mais ou para menos |
+| Esforço | carga do motor | não gera aviso |
+| Aquecimento | tempo de motor frio até 80 °C | mais de 15 min |
+| No trânsito | maior temperatura com o carro parado | no limite de atenção do arrefecimento |
+| Ar que entra | temperatura do ar na admissão | não gera aviso |
+
+Toque em **Mistura** para abrir as sondas. A barra de baixo mostra os códigos de falha. Um código **pendente** apareceu, mas ainda não se repetiu o bastante para o carro confirmar.
+
+Para gravar e enviar uma rodagem, veja [Rodagem e relatório](rodagem.md).
+
 ## Se algo der errado
 
 | O que aparece | O que fazer |
@@ -39,6 +56,8 @@ Os limites de atenção e crítico podem ser mudados em **Ajustes**.
 | "Não consegui falar com..." | Tire e recoloque o adaptador e feche outros apps de OBD |
 | "O adaptador respondeu, mas o carro não" | Ligue a chave ou o motor e toque em Tentar agora |
 | Óleo "Não disponível" | O carro não informa essa leitura pelo código padrão. Faça o diagnóstico para ver as respostas |
+| Um cartão com "Não informado" | O carro não tem essa leitura |
+| Sonda 1 "Sem avaliar" | Segure 2.500 rpm com o motor quente. Se disser que o adaptador lê devagar, ele não serve para julgar a sonda |
 | Não abre sozinho com a central | O Android pode impedir a tela de abrir. A leitura começa em segundo plano, e muitas centrais têm uma opção própria de início automático |
 
 Em **Ajustes > Diagnóstico**, toque em **Testar** com o carro ligado e depois em **Salvar**. O registro vai para a pasta Download.

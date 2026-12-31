@@ -66,19 +66,9 @@ class AcoesPainel(
 )
 
 @Composable
-fun PainelTela(e: EstadoPainel, limites: (Sensor) -> Limites, acoes: AcoesPainel) {
+fun TemperaturasPagina(e: EstadoPainel, limites: (Sensor) -> Limites, acoes: AcoesPainel) {
     val critico = e.critico
-    Column(Modifier.fillMaxSize().padding(start = 28.dp, end = 28.dp, top = 18.dp, bottom = 20.dp)) {
-        Row(Modifier.fillMaxWidth().height(52.dp), verticalAlignment = Alignment.CenterVertically) {
-            Texto("i30 2.0", 28, forte = true)
-            Spacer(Modifier.width(20.dp))
-            val aceso = e.fase == Fase.LENDO || e.fase == Fase.DEMO
-            Canvas(Modifier.size(14.dp)) { drawCircle(if (aceso) Cores.luz else Cores.apagado) }
-            Spacer(Modifier.width(10.dp))
-            Texto(situacao(e.fase), 20, Modifier.weight(1f), maxLinhas = 1)
-            if (e.fase == Fase.DEMO) Botao("Parar demonstração", altura = 52.dp, tam = 20, aoTocar = acoes.pararDemo)
-            else Botao("Ajustes", altura = 52.dp, tam = 20, aoTocar = acoes.ajustes)
-        }
+    Column(Modifier.fillMaxSize()) {
         BoxWithConstraints(Modifier.fillMaxWidth().weight(1f).padding(top = 4.dp), contentAlignment = Alignment.Center) {
             val k = minOf(maxHeight / 446.dp, maxWidth / 1224.dp)
             val d = LocalDensity.current
@@ -105,18 +95,6 @@ fun PainelTela(e: EstadoPainel, limites: (Sensor) -> Limites, acoes: AcoesPainel
             }
         }
     }
-    if (critico != null) BordaPiscando()
-}
-
-private fun situacao(f: Fase) = when (f) {
-    Fase.SEM_ADAPTADOR -> "Sem OBD"
-    Fase.SEM_PERMISSAO, Fase.BLUETOOTH_DESLIGADO -> "Sem Bluetooth"
-    Fase.PARADO -> "Leitura parada"
-    Fase.CONECTANDO -> "Conectando ao OBD"
-    Fase.PROCURANDO_CARRO -> "OBD conectado, procurando o carro"
-    Fase.AGUARDANDO_CARRO -> "OBD conectado, aguardando o carro ligar"
-    Fase.LENDO -> "OBD conectado"
-    Fase.DEMO -> "Demonstração com valores simulados"
 }
 
 private fun recado(e: EstadoPainel): String {
@@ -300,7 +278,7 @@ private fun Historico(amostras: List<Amostra>, comOleo: Boolean) {
 }
 
 @Composable
-private fun Legenda(nome: String, cor: Color) = Row(verticalAlignment = Alignment.CenterVertically) {
+fun Legenda(nome: String, cor: Color) = Row(verticalAlignment = Alignment.CenterVertically) {
     Box(Modifier.size(28.dp, 5.dp).background(cor, RoundedCornerShape(3.dp)))
     Spacer(Modifier.width(10.dp))
     Texto(nome, 19, linha = 24)
@@ -337,7 +315,7 @@ private fun FaixaAlerta(sensor: Sensor, valor: Int, silenciado: Boolean, acoes: 
 }
 
 @Composable
-private fun BordaPiscando() {
+fun BordaPiscando() {
     val brilho by rememberInfiniteTransition(label = "alerta").animateFloat(
         1f, .08f, infiniteRepeatable(keyframes { durationMillis = 1200; 1f at 0; 1f at 699; .08f at 700; .08f at 1200 }), label = "borda"
     )

@@ -46,6 +46,15 @@ class Preferencias(contexto: Context) {
         get() = p.getBoolean("som", true)
         set(v) = p.edit { putBoolean("som", v) }
 
+    var arrastar: Boolean
+        get() = p.getBoolean("arrastar", true)
+        set(v) = p.edit { putBoolean("arrastar", v) }
+
+    /** Abre o Google Drive direto; desligado, pergunta por onde enviar. */
+    var enviarAoDrive: Boolean
+        get() = p.getBoolean("enviarAoDrive", true)
+        set(v) = p.edit { putBoolean("enviarAoDrive", v) }
+
     var iniciarAoLigar: Boolean
         get() = p.getBoolean("iniciarAoLigar", true)
         set(v) = p.edit { putBoolean("iniciarAoLigar", v) }

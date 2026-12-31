@@ -8,6 +8,7 @@ import android.provider.MediaStore
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.io.File
+import java.io.OutputStream
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -29,24 +30,29 @@ class Registro {
     @Synchronized
     private fun texto(cabecalho: String) = cabecalho + "\n\n" + linhas.joinToString("\n") + "\n"
 
-    /** Salva em Downloads e devolve o caminho para mostrar ao usuario. */
     fun salvar(contexto: Context, cabecalho: String): String {
         val nome = "painel-i30-" + SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ROOT).format(Date()) + ".txt"
-        val conteudo = texto(cabecalho).toByteArray()
+        return Baixados.salvar(contexto, nome, "text/plain") { it.write(texto(cabecalho).toByteArray()) }
+    }
+}
+
+object Baixados {
+    /** Salva em Downloads e devolve o caminho para mostrar ao usuario. */
+    fun salvar(contexto: Context, nome: String, tipo: String, escrever: (OutputStream) -> Unit): String {
         if (Build.VERSION.SDK_INT >= 29) {
             val r = contexto.contentResolver
             val uri = r.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, ContentValues().apply {
                 put(MediaStore.Downloads.DISPLAY_NAME, nome)
-                put(MediaStore.Downloads.MIME_TYPE, "text/plain")
+                put(MediaStore.Downloads.MIME_TYPE, tipo)
                 put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
             })
             if (uri != null) {
-                r.openOutputStream(uri)!!.use { it.write(conteudo) }
+                r.openOutputStream(uri)!!.use(escrever)
                 return "Download/$nome"
             }
         }
         val arquivo = File(contexto.getExternalFilesDir(null) ?: contexto.filesDir, nome)
-        arquivo.writeBytes(conteudo)
+        arquivo.outputStream().use(escrever)
         return arquivo.path
     }
 }

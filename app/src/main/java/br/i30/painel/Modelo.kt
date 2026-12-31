@@ -44,7 +44,12 @@ data class EstadoPainel(
     val historico: List<Amostra> = emptyList(),
     val silenciado: Boolean = false,
     /** Ultima falha de conexao, ate a proxima dar certo. */
-    val falha: String? = null
+    val falha: String? = null,
+    val dados: Map<Dado, Float> = emptyMap(),
+    /** Sensores que o carro diz ter; nulo ate perguntar. */
+    val suportados: Set<Int>? = null,
+    val falhas: Falhas? = null,
+    val tendencia: Tendencia = Tendencia()
 ) {
     fun leitura(s: Sensor) = if (s == Sensor.OLEO) oleo else agua
 
@@ -113,4 +118,16 @@ object Demo {
     fun oleo(t: Float) = Math.round(em(OLEO, t))
     fun agua(t: Float) = Math.round(em(AGUA, t))
     fun rpm(t: Float) = Math.round(em(GIRO, t) / 50) * 50
+
+    fun dados(t: Float): Map<Dado, Float> {
+        val giro = em(GIRO, t)
+        return mapOf(
+            Dado.CARGA to 14f + (giro - 900f) / 55f, Dado.CURTO to 1f, Dado.LONGO to 2f, Dado.VELOCIDADE to giro / 40f,
+            Dado.AR to 34f, Dado.MALHA to MALHA_FECHADA
+        )
+    }
+
+    fun sonda1(ms: Long) = .45f + .38f * kotlin.math.tanh(3 * kotlin.math.sin(ms / 1250.0 * 2 * Math.PI)).toFloat()
+    fun sonda2(ms: Long) = .68f + .02f * kotlin.math.sin(ms / 1700.0).toFloat()
+    val TENDENCIA = Tendencia(aquecimento = 6f, parado = 94, curto = 1f)
 }

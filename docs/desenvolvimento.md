@@ -10,11 +10,15 @@ Kotlin e Jetpack Compose, sem bibliotecas de terceiros além das do AndroidX e d
 | `obd/Elm.kt` | interpretação das respostas do ELM327 |
 | `obd/Sessao.kt` | sequência de comandos, ciclo de leitura e diagnóstico |
 | `Modelo.kt` | estados, limites, alarme e curvas da demonstração |
-| `Monitor.kt` | conexão, reconexão, validade das leituras e som |
+| `Saude.kt` | sensores lidos, avaliação da tela Motor e análise das sondas |
+| `Codigos.kt` | explicação dos códigos de falha |
+| `Rodagem.kt` | arquivo da gravação |
+| `Relatorio.kt` | relatório montado no fim da gravação |
+| `Monitor.kt` | conexão, reconexão, validade das leituras, gravação e som |
 | `App.kt` | serviço em segundo plano, notificações e início com a central |
 | `Preferencias.kt` | adaptador escolhido, limites e opções |
 | `Registro.kt` | conversa com o OBD para o diagnóstico |
-| `ui/` | telas de conexão, painel, ajustes e diagnóstico |
+| `ui/` | telas de conexão, Temperaturas, Motor, Sondas, ajustes e diagnóstico |
 
 `Monitor` publica um `EstadoPainel`, e as telas apenas o desenham. Tudo é desenhado em 1280×720 e redimensionado para a tela real.
 
@@ -39,7 +43,7 @@ No Windows, se o caminho do projeto for muito longo, use uma pasta de saída cur
 node ferramentas/obd-simulado.mjs normal
 ```
 
-No emulador, conecte em `10.0.2.2:35000`. Cenários: `normal`, `quente`, `semoleo` e `desligado`. Com `--controle arquivo.txt`, o cenário muda em tempo real conforme o texto do arquivo.
+No emulador, conecte em `10.0.2.2:35000`. Cenários: `normal`, `quente`, `semoleo`, `semsondas`, `p0133` e `desligado`. Com `--controle arquivo.txt`, o cenário muda em tempo real conforme o texto do arquivo.
 
 ## Ícone
 
